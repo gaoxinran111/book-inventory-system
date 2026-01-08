@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>书本出入库管理系统 - 书本管理</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>书本出入库管理系统</h1>
+            <div style="display: flex; align-items: center;">
+                <span id="user-info" style="margin-right: 20px;"></span>
+                <nav>
+                    <ul>
+                        <li><a href="index.html">首页</a></li>
+                        <li><a href="books.html">书本管理</a></li>
+                        <li><a href="in.html">入库管理</a></li>
+                        <li><a href="out.html">出库管理</a></li>
+                        <li><a href="stock.html">库存管理</a></li>
+                        <li><a href="#" id="logout-btn">登出</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>书本管理</h2>
+                <button id="add-book-btn" class="btn btn-primary">添加书本</button>
+            </div>
+
+            <!-- 搜索框 -->
+            <div class="search-container">
+                <input type="text" id="search-input" placeholder="搜索书名、作者、ISBN...">
+                <button id="search-btn" class="btn btn-primary">搜索</button>
+            </div>
+
+            <!-- 书本列表 -->
+            <div class="table-container">
+                <table id="books-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>书名</th>
+                            <th>作者</th>
+                            <th>ISBN</th>
+                            <th>分类</th>
+                            <th>价格</th>
+                            <th>库存</th>
+                            <th>证书状态</th>
+                            <th>制作状态</th>
+                            <th>提取链接</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="books-tbody">
+                        <tr>
+                            <td colspan="11" style="text-align: center;">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- 添加/编辑书本模态框 -->
+    <div id="book-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">添加书本</h3>
+                <span class="close">&times;</span>
+            </div>
+            <form id="book-form">
+                <input type="hidden" id="book-id">
+                
+                <div class="form-group">
+                    <label for="title">书名 *</label>
+                    <input type="text" id="title" name="title" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="author">作者 *</label>
+                    <input type="text" id="author" name="author" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="isbn">ISBN</label>
+                    <input type="text" id="isbn" name="isbn">
+                </div>
+                
+                <div class="form-group">
+                    <label for="category">分类</label>
+                    <input type="text" id="category" name="category">
+                </div>
+                
+                <div class="form-group">
+                    <label for="price">价格</label>
+                    <input type="number" id="price" name="price" step="0.01" min="0">
+                </div>
+                
+                <div class="form-group">
+                    <label for="stock">库存</label>
+                    <input type="number" id="stock" name="stock" min="0" value="0">
+                </div>
+                
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="certificate_completed" name="certificate_completed">
+                        已办理完成证书
+                    </label>
+                </div>
+                
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="production_completed" name="production_completed">
+                        已制作完成
+                    </label>
+                </div>
+                
+                <div class="form-group">
+                    <label for="download_link">提取链接</label>
+                    <input type="url" id="download_link" name="download_link" placeholder="https://example.com/book.pdf">
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">保存</button>
+                    <button type="button" class="btn btn-secondary" id="cancel-btn">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        // 页面加载时获取书本列表
+        document.addEventListener('DOMContentLoaded', () => {
+            loadBooks();
+        });
+
+        // 加载书本列表
+        function loadBooks(query = '') {
+            const endpoint = query ? `/books/search?q=${encodeURIComponent(query)}` : '/books';
+            
+            Api.get(endpoint)
+                .then(books => {
+                    renderBooks(books);
+                })
+                .catch(error => {
+                    console.error('Failed to load books:', error);
+                    showMessage('加载书本失败', 'error');
+                });
+        }
+
+        // 渲染书本列表
+        function renderBooks(books) {
+            const tbody = document.getElementById('books-tbody');
+            
+            if (books.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="11" style="text-align: center;">没有找到书本</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            books.forEach(book => {
+                html += `<tr>`;
+                html += `<td>${book.id}</td>`;
+                html += `<td>${book.title}</td>`;
+                html += `<td>${book.author}</td>`;
+                html += `<td>${book.isbn || '-'}</td>`;
+                html += `<td>${book.category || '-'}</td>`;
+                html += `<td>${book.price ? '¥' + book.price.toFixed(2) : '-'}</td>`;
+                html += `<td>${book.stock}</td>`;
+                html += `<td><span class="status-label ${book.certificate_completed ? 'completed' : 'pending'}">${book.certificate_completed ? '已完成' : '未完成'}</span></td>`;
+                html += `<td><span class="status-label ${book.production_completed ? 'completed' : 'pending'}">${book.production_completed ? '已完成' : '未完成'}</span></td>`;
+                html += `<td>${book.download_link ? `<a href="${book.download_link}" target="_blank">链接</a>` : '-'}</td>`;
+                html += `<td>`;
+                html += `<button class="btn btn-primary btn-sm" onclick="editBook(${book.id})">编辑</button>`;
+                html += `<button class="btn btn-danger btn-sm" onclick="deleteBook(${book.id})">删除</button>`;
+                html += `</td>`;
+                html += `</tr>`;
+            });
+            
+            tbody.innerHTML = html;
+        }
+
+        // 搜索功能
+        document.getElementById('search-btn').addEventListener('click', () => {
+            const query = document.getElementById('search-input').value;
+            loadBooks(query);
+        });
+
+        // 回车键搜索
+        document.getElementById('search-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                document.getElementById('search-btn').click();
+            }
+        });
+
+        // 模态框操作
+        const modal = document.getElementById('book-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const bookForm = document.getElementById('book-form');
+        const addBookBtn = document.getElementById('add-book-btn');
+        const closeBtn = document.querySelector('.close');
+        const cancelBtn = document.getElementById('cancel-btn');
+
+        // 打开模态框
+        function openModal(title = '添加书本') {
+            modalTitle.textContent = title;
+            modal.classList.add('show');
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            modal.classList.remove('show');
+            bookForm.reset();
+            document.getElementById('book-id').value = '';
+        }
+
+        // 添加书本按钮点击事件
+        addBookBtn.addEventListener('click', () => {
+            openModal('添加书本');
+        });
+
+        // 关闭按钮点击事件
+        closeBtn.addEventListener('click', closeModal);
+        cancelBtn.addEventListener('click', closeModal);
+
+        // 点击模态框外部关闭
+        window.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+
+        // 编辑书本
+        function editBook(id) {
+            Api.get(`/books/${id}`)
+                .then(book => {
+                    fillBookForm(book);
+                    openModal('编辑书本');
+                })
+                .catch(error => {
+                    console.error('Failed to get book:', error);
+                    showMessage('获取书本信息失败', 'error');
+                });
+        }
+
+        // 填充书本表单
+        function fillBookForm(book) {
+            document.getElementById('book-id').value = book.id;
+            document.getElementById('title').value = book.title;
+            document.getElementById('author').value = book.author;
+            document.getElementById('isbn').value = book.isbn || '';
+            document.getElementById('category').value = book.category || '';
+            document.getElementById('price').value = book.price || '';
+            document.getElementById('stock').value = book.stock || 0;
+            document.getElementById('certificate_completed').checked = book.certificate_completed === 1;
+            document.getElementById('production_completed').checked = book.production_completed === 1;
+            document.getElementById('download_link').value = book.download_link || '';
+        }
+
+        // 删除书本
+        function deleteBook(id) {
+            if (confirm('确定要删除这本书吗？')) {
+                Api.delete(`/books/${id}`)
+                    .then(() => {
+                        showMessage('书本删除成功');
+                        loadBooks();
+                    })
+                    .catch(error => {
+                        console.error('Failed to delete book:', error);
+                        showMessage('删除书本失败', 'error');
+                    });
+            }
+        }
+
+        // 书本表单提交事件
+        bookForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const id = document.getElementById('book-id').value;
+            const bookData = {
+                title: document.getElementById('title').value,
+                author: document.getElementById('author').value,
+                isbn: document.getElementById('isbn').value,
+                category: document.getElementById('category').value,
+                price: document.getElementById('price').value ? parseFloat(document.getElementById('price').value) : null,
+                stock: parseInt(document.getElementById('stock').value) || 0,
+                certificate_completed: document.getElementById('certificate_completed').checked ? 1 : 0,
+                production_completed: document.getElementById('production_completed').checked ? 1 : 0,
+                download_link: document.getElementById('download_link').value
+            };
+            
+            let promise;
+            if (id) {
+                // 更新书本
+                promise = Api.put(`/books/${id}`, bookData);
+            } else {
+                // 添加书本
+                promise = Api.post('/books', bookData);
+            }
+            
+            promise
+                .then(() => {
+                    showMessage(id ? '书本更新成功' : '书本添加成功');
+                    closeModal();
+                    loadBooks();
+                })
+                .catch(error => {
+                    console.error('Failed to save book:', error);
+                    showMessage(id ? '更新书本失败' : '添加书本失败', 'error');
+                });
+        });
+    </script>
+</body>
+</html>

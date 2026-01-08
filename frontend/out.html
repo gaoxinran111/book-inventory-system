@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>书本出入库管理系统 - 出库管理</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>书本出入库管理系统</h1>
+            <div style="display: flex; align-items: center;">
+                <span id="user-info" style="margin-right: 20px;"></span>
+                <nav>
+                    <ul>
+                        <li><a href="index.html">首页</a></li>
+                        <li><a href="books.html">书本管理</a></li>
+                        <li><a href="in.html">入库管理</a></li>
+                        <li><a href="out.html">出库管理</a></li>
+                        <li><a href="stock.html">库存管理</a></li>
+                        <li><a href="#" id="logout-btn">登出</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>出库管理</h2>
+                <button id="add-out-btn" class="btn btn-danger">添加出库记录</button>
+            </div>
+
+            <!-- 出库记录列表 -->
+            <div class="table-container">
+                <table id="out-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>书本名称</th>
+                            <th>出库数量</th>
+                            <th>领取人</th>
+                            <th>出库日期</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="out-tbody">
+                        <tr>
+                            <td colspan="6" style="text-align: center;">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- 添加出库记录模态框 -->
+    <div id="out-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>添加出库记录</h3>
+                <span class="close">&times;</span>
+            </div>
+            <form id="out-form">
+                <div class="form-group">
+                    <label for="out-book-id">书本 *</label>
+                    <select id="out-book-id" name="book_id" required></select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="out-quantity">出库数量 *</label>
+                    <input type="number" id="out-quantity" name="quantity" min="1" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="out-recipient">领取人</label>
+                    <input type="text" id="out-recipient" name="recipient">
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-danger">确认出库</button>
+                    <button type="button" class="btn btn-secondary" id="out-cancel-btn">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        // 页面加载时获取出库记录和书本列表
+        document.addEventListener('DOMContentLoaded', () => {
+            loadOutRecords();
+            loadBooksForSelect();
+        });
+
+        // 加载出库记录
+        function loadOutRecords() {
+            Api.get('/out')
+                .then(records => {
+                    renderOutRecords(records);
+                })
+                .catch(error => {
+                    console.error('Failed to load out records:', error);
+                    showMessage('加载出库记录失败', 'error');
+                });
+        }
+
+        // 渲染出库记录
+        function renderOutRecords(records) {
+            const tbody = document.getElementById('out-tbody');
+            
+            if (records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">没有出库记录</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            records.forEach(record => {
+                html += `<tr>`;
+                html += `<td>${record.id}</td>`;
+                html += `<td>${record.title}</td>`;
+                html += `<td>${record.quantity}</td>`;
+                html += `<td>${record.recipient || '-'}</td>`;
+                html += `<td>${new Date(record.out_date).toLocaleString()}</td>`;
+                html += `<td>`;
+                html += `<button class="btn btn-danger btn-sm" onclick="deleteOutRecord(${record.id})">删除</button>`;
+                html += `</td>`;
+                html += `</tr>`;
+            });
+            
+            tbody.innerHTML = html;
+        }
+
+        // 加载书本列表用于下拉选择
+        function loadBooksForSelect() {
+            Api.get('/books')
+                .then(books => {
+                    const select = document.getElementById('out-book-id');
+                    select.innerHTML = '<option value="">请选择书本</option>';
+                    
+                    books.forEach(book => {
+                        const option = document.createElement('option');
+                        option.value = book.id;
+                        option.textContent = `${book.title} (当前库存: ${book.stock})`;
+                        select.appendChild(option);
+                    });
+                })
+                .catch(error => {
+                    console.error('Failed to load books:', error);
+                    showMessage('加载书本列表失败', 'error');
+                });
+        }
+
+        // 模态框操作
+        const modal = document.getElementById('out-modal');
+        const outForm = document.getElementById('out-form');
+        const addOutBtn = document.getElementById('add-out-btn');
+        const closeBtn = document.querySelector('.close');
+        const cancelBtn = document.getElementById('out-cancel-btn');
+
+        // 打开模态框
+        function openModal() {
+            modal.classList.add('show');
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            modal.classList.remove('show');
+            outForm.reset();
+        }
+
+        // 添加出库记录按钮点击事件
+        addOutBtn.addEventListener('click', openModal);
+
+        // 关闭按钮点击事件
+        closeBtn.addEventListener('click', closeModal);
+        cancelBtn.addEventListener('click', closeModal);
+
+        // 点击模态框外部关闭
+        window.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+
+        // 删除出库记录
+        function deleteOutRecord(id) {
+            if (confirm('确定要删除这条出库记录吗？')) {
+                // 注意：这里只是前端演示，实际删除需要后端支持
+                showMessage('删除功能暂未实现', 'warning');
+            }
+        }
+
+        // 出库表单提交事件
+        outForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const book_id = parseInt(document.getElementById('out-book-id').value);
+            const quantity = parseInt(document.getElementById('out-quantity').value);
+            const recipient = document.getElementById('out-recipient').value;
+            
+            if (!book_id || !quantity || quantity <= 0) {
+                return showMessage('请选择书本并输入有效的出库数量', 'error');
+            }
+            
+            Api.post('/out', { book_id, quantity, recipient })
+                .then(() => {
+                    showMessage('出库成功');
+                    closeModal();
+                    loadOutRecords();
+                    loadBooksForSelect(); // 更新书本列表的库存信息
+                })
+                .catch(error => {
+                    console.error('Failed to create out record:', error);
+                    showMessage('出库失败: ' + error.message, 'error');
+                });
+        });
+    </script>
+</body>
+</html>

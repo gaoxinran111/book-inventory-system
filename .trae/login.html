@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>书本出入库管理系统 - 登录</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="login-container">
+            <h2>书本出入库管理系统</h2>
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">登录</button>
+                </div>
+            </form>
+            <div style="text-align: center; margin-top: 20px;">
+                <p><a href="register.html" style="color: #007bff; text-decoration: none; cursor: pointer;">注册新用户</a></p>
+                <p style="margin-top: 10px;">默认管理员账号：admin / admin</p>
+                <p>默认客户账号：customer / customer</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            Auth.login(username, password)
+                .then(() => {
+                    window.location.href = '/index.html';
+                })
+                .catch(error => {
+                    showMessage(error.message, 'error');
+                });
+        });
+    </script>
+</body>
+</html>

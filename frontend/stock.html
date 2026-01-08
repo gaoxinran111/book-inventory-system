@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>书本出入库管理系统 - 库存管理</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>书本出入库管理系统</h1>
+            <div style="display: flex; align-items: center;">
+                <span id="user-info" style="margin-right: 20px;"></span>
+                <nav>
+                    <ul>
+                        <li><a href="index.html">首页</a></li>
+                        <li><a href="books.html">书本管理</a></li>
+                        <li><a href="in.html">入库管理</a></li>
+                        <li><a href="out.html">出库管理</a></li>
+                        <li><a href="stock.html">库存管理</a></li>
+                        <li><a href="#" id="logout-btn">登出</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            <h2>库存管理</h2>
+            
+            <!-- 库存统计卡片 -->
+            <div class="stats-container">
+                <div class="stat-card">
+                    <h4>总书本数</h4>
+                    <div class="stat-value" id="stock-total-books">0</div>
+                </div>
+                <div class="stat-card">
+                    <h4>总库存</h4>
+                    <div class="stat-value" id="stock-total-quantity">0</div>
+                </div>
+                <div class="stat-card">
+                    <h4>总库存价值</h4>
+                    <div class="stat-value" id="stock-total-value">¥0.00</div>
+                </div>
+                <div class="stat-card">
+                    <h4>低库存书本数</h4>
+                    <div class="stat-value" id="stock-low-count">0</div>
+                </div>
+            </div>
+
+            <!-- 低库存预警 -->
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h3>低库存预警</h3>
+                    <div style="display: flex; align-items: center;">
+                        <label for="low-stock-threshold" style="margin-right: 10px;">阈值:</label>
+                        <input type="number" id="low-stock-threshold" min="1" value="10" style="width: 80px; padding: 5px;">
+                        <button id="update-threshold-btn" class="btn btn-primary" style="margin-left: 10px; padding: 5px 10px;">更新</button>
+                    </div>
+                </div>
+                <div id="low-stock-table-container">
+                    <table id="low-stock-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>书名</th>
+                                <th>当前库存</th>
+                                <th>阈值</th>
+                            </tr>
+                        </thead>
+                        <tbody id="low-stock-tbody">
+                            <tr>
+                                <td colspan="4" style="text-align: center;">加载中...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 库存列表 -->
+            <div class="card">
+                <h3>实时库存状态</h3>
+                <div class="table-container">
+                    <table id="stock-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>书名</th>
+                                <th>作者</th>
+                                <th>库存数量</th>
+                                <th>价格</th>
+                                <th>库存价值</th>
+                                <th>证书状态</th>
+                                <th>制作状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stock-tbody">
+                            <tr>
+                                <td colspan="8" style="text-align: center;">加载中...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 库存统计报表 -->
+            <div class="card">
+                <h3>库存统计报表</h3>
+                <div id="stock-report">
+                    <h4>分类统计</h4>
+                    <div id="category-stats" style="margin-top: 15px;">
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/auth.js"></script>
+    <script>
+        // 页面加载时获取库存数据
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStockStats();
+            loadLowStockAlert();
+            loadStockStatus();
+            loadStockReport();
+        });
+
+        // 获取库存统计数据
+        function loadStockStats() {
+            Api.get('/stock/report')
+                .then(report => {
+                    document.getElementById('stock-total-books').textContent = report.summary.total_books || 0;
+                    document.getElementById('stock-total-quantity').textContent = report.summary.total_stock || 0;
+                    
+                    const totalValue = report.summary.total_value || 0;
+                    document.getElementById('stock-total-value').textContent = `¥${totalValue.toFixed(2)}`;
+                })
+                .catch(error => {
+                    console.error('Failed to load stock stats:', error);
+                    showMessage('加载库存统计数据失败', 'error');
+                });
+        }
+
+        // 获取低库存预警
+        function loadLowStockAlert() {
+            const threshold = document.getElementById('low-stock-threshold').value;
+            
+            Api.get(`/stock/low-alert?threshold=${threshold}`)
+                .then(data => {
+                    const tbody = document.getElementById('low-stock-tbody');
+                    document.getElementById('stock-low-count').textContent = data.books.length;
+                    
+                    if (data.books.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">没有低库存书本</td></tr>';
+                        return;
+                    }
+                    
+                    let html = '';
+                    data.books.forEach(book => {
+                        html += `<tr>`;
+                        html += `<td>${book.id}</td>`;
+                        html += `<td>${book.title}</td>`;
+                        html += `<td class="low-stock">${book.stock}</td>`;
+                        html += `<td>${data.threshold}</td>`;
+                        html += `</tr>`;
+                    });
+                    
+                    tbody.innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('Failed to load low stock alert:', error);
+                    showMessage('加载低库存预警失败', 'error');
+                });
+        }
+
+        // 更新阈值按钮点击事件
+        document.getElementById('update-threshold-btn').addEventListener('click', loadLowStockAlert);
+
+        // 获取实时库存状态
+        function loadStockStatus() {
+            Api.get('/stock/status')
+                .then(stock => {
+                    const tbody = document.getElementById('stock-tbody');
+                    
+                    if (stock.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">没有库存数据</td></tr>';
+                        return;
+                    }
+                    
+                    // 获取书本详细信息
+                    Api.get('/books')
+                        .then(books => {
+                            let html = '';
+                            books.forEach(book => {
+                                const stockValue = book.stock * book.price || 0;
+                                html += `<tr>`;
+                                html += `<td>${book.id}</td>`;
+                                html += `<td>${book.title}</td>`;
+                                html += `<td>${book.author}</td>`;
+                                html += `<td>${book.stock}</td>`;
+                                html += `<td>¥${book.price ? book.price.toFixed(2) : '0.00'}</td>`;
+                                html += `<td>¥${stockValue.toFixed(2)}</td>`;
+                                html += `<td><span class="status-label ${book.certificate_completed ? 'completed' : 'pending'}">${book.certificate_completed ? '已完成' : '未完成'}</span></td>`;
+                                html += `<td><span class="status-label ${book.production_completed ? 'completed' : 'pending'}">${book.production_completed ? '已完成' : '未完成'}</span></td>`;
+                                html += `</tr>`;
+                            });
+                            
+                            tbody.innerHTML = html;
+                        })
+                        .catch(error => {
+                            console.error('Failed to load books:', error);
+                        });
+                })
+                .catch(error => {
+                    console.error('Failed to load stock status:', error);
+                    showMessage('加载实时库存状态失败', 'error');
+                });
+        }
+
+        // 获取库存统计报表
+        function loadStockReport() {
+            Api.get('/stock/report')
+                .then(report => {
+                    const categoryStats = document.getElementById('category-stats');
+                    
+                    if (!report.categoryStats || report.categoryStats.length === 0) {
+                        categoryStats.innerHTML = '<p>没有分类统计数据</p>';
+                        return;
+                    }
+                    
+                    let html = '<table>';
+                    html += '<thead>';
+                    html += '<tr><th>分类</th><th>书本数</th><th>库存总数</th><th>分类价值</th></tr>';
+                    html += '</thead>';
+                    html += '<tbody>';
+                    
+                    report.categoryStats.forEach(category => {
+                        html += `<tr>`;
+                        html += `<td>${category.category || '未分类'}</td>`;
+                        html += `<td>${category.book_count}</td>`;
+                        html += `<td>${category.stock_count}</td>`;
+                        html += `<td>¥${category.category_value ? category.category_value.toFixed(2) : '0.00'}</td>`;
+                        html += `</tr>`;
+                    });
+                    
+                    html += '</tbody>';
+                    html += '</table>';
+                    
+                    categoryStats.innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('Failed to load stock report:', error);
+                    showMessage('加载库存统计报表失败', 'error');
+                });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>书本出入库管理系统 - 入库管理</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>书本出入库管理系统</h1>
+            <div style="display: flex; align-items: center;">
+                <span id="user-info" style="margin-right: 20px;"></span>
+                <nav>
+                    <ul>
+                        <li><a href="index.html">首页</a></li>
+                        <li><a href="books.html">书本管理</a></li>
+                        <li><a href="in.html">入库管理</a></li>
+                        <li><a href="out.html">出库管理</a></li>
+                        <li><a href="stock.html">库存管理</a></li>
+                        <li><a href="#" id="logout-btn">登出</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>入库管理</h2>
+                <button id="add-in-btn" class="btn btn-success">添加入库记录</button>
+            </div>
+
+            <!-- 入库记录列表 -->
+            <div class="table-container">
+                <table id="in-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>书本名称</th>
+                            <th>入库数量</th>
+                            <th>供应商</th>
+                            <th>入库日期</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="in-tbody">
+                        <tr>
+                            <td colspan="6" style="text-align: center;">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- 添加入库记录模态框 -->
+    <div id="in-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>添加入库记录</h3>
+                <span class="close">&times;</span>
+            </div>
+            <form id="in-form">
+                <div class="form-group">
+                    <label for="in-book-id">书本 *</label>
+                    <select id="in-book-id" name="book_id" required></select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="in-quantity">入库数量 *</label>
+                    <input type="number" id="in-quantity" name="quantity" min="1" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="in-supplier">供应商</label>
+                    <input type="text" id="in-supplier" name="supplier">
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-success">确认入库</button>
+                    <button type="button" class="btn btn-secondary" id="in-cancel-btn">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        // 页面加载时获取入库记录和书本列表
+        document.addEventListener('DOMContentLoaded', () => {
+            loadInRecords();
+            loadBooksForSelect();
+        });
+
+        // 加载入库记录
+        function loadInRecords() {
+            Api.get('/in')
+                .then(records => {
+                    renderInRecords(records);
+                })
+                .catch(error => {
+                    console.error('Failed to load in records:', error);
+                    showMessage('加载入库记录失败', 'error');
+                });
+        }
+
+        // 渲染入库记录
+        function renderInRecords(records) {
+            const tbody = document.getElementById('in-tbody');
+            
+            if (records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">没有入库记录</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            records.forEach(record => {
+                html += `<tr>`;
+                html += `<td>${record.id}</td>`;
+                html += `<td>${record.title}</td>`;
+                html += `<td>${record.quantity}</td>`;
+                html += `<td>${record.supplier || '-'}</td>`;
+                html += `<td>${new Date(record.in_date).toLocaleString()}</td>`;
+                html += `<td>`;
+                html += `<button class="btn btn-danger btn-sm" onclick="deleteInRecord(${record.id})">删除</button>`;
+                html += `</td>`;
+                html += `</tr>`;
+            });
+            
+            tbody.innerHTML = html;
+        }
+
+        // 加载书本列表用于下拉选择
+        function loadBooksForSelect() {
+            Api.get('/books')
+                .then(books => {
+                    const select = document.getElementById('in-book-id');
+                    select.innerHTML = '<option value="">请选择书本</option>';
+                    
+                    books.forEach(book => {
+                        const option = document.createElement('option');
+                        option.value = book.id;
+                        option.textContent = `${book.title} (当前库存: ${book.stock})`;
+                        select.appendChild(option);
+                    });
+                })
+                .catch(error => {
+                    console.error('Failed to load books:', error);
+                    showMessage('加载书本列表失败', 'error');
+                });
+        }
+
+        // 模态框操作
+        const modal = document.getElementById('in-modal');
+        const inForm = document.getElementById('in-form');
+        const addInBtn = document.getElementById('add-in-btn');
+        const closeBtn = document.querySelector('.close');
+        const cancelBtn = document.getElementById('in-cancel-btn');
+
+        // 打开模态框
+        function openModal() {
+            modal.classList.add('show');
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            modal.classList.remove('show');
+            inForm.reset();
+        }
+
+        // 添加入库记录按钮点击事件
+        addInBtn.addEventListener('click', openModal);
+
+        // 关闭按钮点击事件
+        closeBtn.addEventListener('click', closeModal);
+        cancelBtn.addEventListener('click', closeModal);
+
+        // 点击模态框外部关闭
+        window.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+
+        // 删除入库记录
+        function deleteInRecord(id) {
+            if (confirm('确定要删除这条入库记录吗？')) {
+                // 注意：这里只是前端演示，实际删除需要后端支持
+                showMessage('删除功能暂未实现', 'warning');
+            }
+        }
+
+        // 入库表单提交事件
+        inForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const book_id = parseInt(document.getElementById('in-book-id').value);
+            const quantity = parseInt(document.getElementById('in-quantity').value);
+            const supplier = document.getElementById('in-supplier').value;
+            
+            if (!book_id || !quantity || quantity <= 0) {
+                showMessage('请选择书本并输入有效的入库数量', 'error');
+                return;
+            }
+            
+            Api.post('/in', { book_id, quantity, supplier })
+                .then(() => {
+                    showMessage('入库成功');
+                    closeModal();
+                    loadInRecords();
+                    loadBooksForSelect(); // 更新书本列表的库存信息
+                })
+                .catch(error => {
+                    console.error('Failed to create in record:', error);
+                    showMessage('入库失败: ' + error.message, 'error');
+                });
+        });
+    </script>
+</body>
+</html>

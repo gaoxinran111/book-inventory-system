@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>书本出入库管理系统 - 首页</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>书本出入库管理系统</h1>
+            <div style="display: flex; align-items: center;">
+                <span id="user-info" style="margin-right: 20px;"></span>
+                <nav>
+                    <ul>
+                        <li><a href="index.html">首页</a></li>
+                        <li><a href="books.html">书本管理</a></li>
+                        <li><a href="in.html">入库管理</a></li>
+                        <li><a href="out.html">出库管理</a></li>
+                        <li><a href="stock.html">库存管理</a></li>
+                        <li><a href="#" id="logout-btn">登出</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            <h2>仪表盘</h2>
+            
+            <!-- 统计卡片 -->
+            <div class="stats-container">
+                <div class="stat-card">
+                    <h4>总书本数</h4>
+                    <div class="stat-value" id="total-books">0</div>
+                </div>
+                <div class="stat-card">
+                    <h4>总库存</h4>
+                    <div class="stat-value" id="total-stock">0</div>
+                </div>
+                <div class="stat-card">
+                    <h4>低库存预警</h4>
+                    <div class="stat-value" id="low-stock">0</div>
+                </div>
+                <div class="stat-card">
+                    <h4>系统状态</h4>
+                    <div class="stat-value" style="color: #2ecc71;">正常</div>
+                </div>
+            </div>
+
+            <!-- 快速操作 -->
+            <div class="card">
+                <h3>快速操作</h3>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <a href="books.html" class="btn btn-primary">管理书本</a>
+                    <a href="in.html" class="btn btn-success">入库操作</a>
+                    <a href="out.html" class="btn btn-danger">出库操作</a>
+                    <a href="stock.html" class="btn btn-secondary">查看库存</a>
+                </div>
+            </div>
+
+            <!-- 操作日志 -->
+            <div class="card">
+                <h3>操作日志</h3>
+                <div id="operation-logs">
+                    <p>加载中...</p>
+                </div>
+                <!-- 分页控件 -->
+                <div class="pagination-container" id="logs-pagination">
+                    <div class="pagination-info">
+                        <span id="current-page-info">第 1 页，共 0 页</span>
+                    </div>
+                    <div class="pagination-controls">
+                        <button id="prev-page" class="btn btn-secondary" disabled>
+                            上一页
+                        </button>
+                        <div class="page-numbers" id="page-numbers">
+                            <!-- 页码按钮将动态生成 -->
+                        </div>
+                        <button id="next-page" class="btn btn-secondary" disabled>
+                            下一页
+                        </button>
+                    </div>
+                    <div class="pagination-limit">
+                        <label for="limit-select">每页显示:</label>
+                        <select id="limit-select" class="form-control">
+                            <option value="5">5条</option>
+                            <option value="10" selected>10条</option>
+                            <option value="20">20条</option>
+                            <option value="50">50条</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 低库存预警 -->
+            <div class="card">
+                <h3>低库存预警</h3>
+                <div id="low-stock-list">
+                    <p>加载中...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/auth.js"></script>
+    <script>
+        // 页面加载时获取统计数据
+        document.addEventListener('DOMContentLoaded', () => {
+            // 获取总书本数和总库存
+            Api.get('/books')
+                .then(books => {
+                    document.getElementById('total-books').textContent = books.length;
+                    const totalStock = books.reduce((sum, book) => sum + book.stock, 0);
+                    document.getElementById('total-stock').textContent = totalStock;
+                })
+                .catch(error => {
+                    console.error('Failed to get books:', error);
+                });
+
+            // 操作日志分页变量
+            let currentPage = 1;
+            let currentLimit = 10;
+            let totalPages = 0;
+            
+            // 获取操作日志
+            function loadLogs(page = 1, limit = 10) {
+                currentPage = page;
+                currentLimit = limit;
+                
+                Api.get('/operation-logs?page=' + page + '&limit=' + limit)
+                    .then(response => {
+                        const logs = response.logs;
+                        const pagination = response.pagination;
+                        
+                        const logsContainer = document.getElementById('operation-logs');
+                        
+                        if (logs.length === 0) {
+                            logsContainer.innerHTML = '<p>暂无操作日志</p>';
+                        } else {
+                            let html = '<table>';
+                            html += '<tr><th>时间</th><th>用户</th><th>操作</th><th>资源</th><th>详情</th></tr>';
+                            
+                            logs.forEach(log => {
+                                const actionText = {
+                                    'CREATE': '添加',
+                                    'UPDATE': '更新',
+                                    'DELETE': '删除',
+                                    'IN': '入库',
+                                    'OUT': '出库'
+                                }[log.action] || log.action;
+                                
+                                const resourceText = {
+                                    'book': '书本',
+                                    'stock': '库存'
+                                }[log.resource_type] || log.resource_type;
+                                
+                                let details = log.details || '-';
+                                
+                                if (details.startsWith('{') && details.endsWith('}')) {
+                                    try {
+                                        const data = JSON.parse(details);
+                                        
+                                        if (data.book_title) {
+                                            details = '书名：' + (data.book_title || '无') + '，作者：' + (data.book_author || '无') + '，数量：' + (data.quantity || '无');
+                                            
+                                            if (data.supplier) {
+                                                details += '，供应商：' + data.supplier;
+                                            }
+                                            
+                                            if (data.recipient) {
+                                                details += '，接收人：' + data.recipient;
+                                            }
+                                        } else {
+                                            details = '书名：' + (data.title || '无') + '，作者：' + (data.author || '无') + '，ISBN：' + (data.isbn || '无') + '，出版社：' + (data.publisher || '无') + '，出版日期：' + (data.publish_date || '无') + '，价格：' + (data.price || '无') + '，库存：' + (data.stock || '无');
+                                        }
+                                    } catch (e) {
+                                        details = log.details || '-';
+                                    }
+                                }
+                                
+                                html += '<tr>';
+                                html += '<td>' + new Date(log.created_at).toLocaleString('zh-CN') + '</td>';
+                                html += '<td>' + log.username + '</td>';
+                                html += '<td>' + actionText + '</td>';
+                                html += '<td>' + resourceText + '</td>';
+                                html += '<td>' + details + '</td>';
+                                html += '</tr>';
+                            });
+                            
+                            html += '</table>';
+                            logsContainer.innerHTML = html;
+                        }
+                        
+                        // 更新分页信息
+                        totalPages = pagination.totalPages;
+                        updatePagination();
+                    })
+                    .catch(error => {
+                        console.error('Failed to get operation logs:', error);
+                        document.getElementById('operation-logs').innerHTML = '<p>加载失败</p>';
+                    });
+            }
+            
+            // 更新分页控件
+            function updatePagination() {
+                // 更新页码信息
+                const pageInfo = document.getElementById('current-page-info');
+                pageInfo.textContent = '第 ' + currentPage + ' 页，共 ' + totalPages + ' 页';
+                
+                // 更新上一页/下一页按钮状态
+                const prevBtn = document.getElementById('prev-page');
+                const nextBtn = document.getElementById('next-page');
+                
+                prevBtn.disabled = currentPage === 1;
+                nextBtn.disabled = currentPage === totalPages;
+                
+                // 生成页码按钮
+                const pageNumbersContainer = document.getElementById('page-numbers');
+                pageNumbersContainer.innerHTML = '';
+                
+                for (let i = 1; i <= totalPages; i++) {
+                    const pageBtn = document.createElement('button');
+                    pageBtn.className = 'btn ' + (i === currentPage ? 'btn-primary' : 'btn-secondary') + ' page-btn';
+                    pageBtn.textContent = i;
+                    pageBtn.dataset.page = i;
+                    
+                    pageBtn.addEventListener('click', () => {
+                        loadLogs(i, currentLimit);
+                    });
+                    
+                    pageNumbersContainer.appendChild(pageBtn);
+                }
+            }
+            
+            // 初始化分页控件事件
+            function initPagination() {
+                // 上一页按钮
+                document.getElementById('prev-page').addEventListener('click', () => {
+                    if (currentPage > 1) {
+                        loadLogs(currentPage - 1, currentLimit);
+                    }
+                });
+                
+                // 下一页按钮
+                document.getElementById('next-page').addEventListener('click', () => {
+                    if (currentPage < totalPages) {
+                        loadLogs(currentPage + 1, currentLimit);
+                    }
+                });
+                
+                // 每页条数选择
+                document.getElementById('limit-select').addEventListener('change', (e) => {
+                    const newLimit = parseInt(e.target.value);
+                    loadLogs(1, newLimit);
+                });
+            }
+            
+            // 首次加载日志
+            loadLogs(currentPage, currentLimit);
+            initPagination();
+            
+                        // 获取低库存预警
+            Api.get('/stock/low-alert?threshold=10')
+                .then(data => {
+                    const lowStockList = document.getElementById('low-stock-list');
+                    
+                    if (data.books.length === 0) {
+                        lowStockList.innerHTML = '<p>没有低库存书本</p>';
+                    } else {
+                        document.getElementById('low-stock').textContent = data.books.length;
+                        
+                        let html = '<table>';
+                        html += '<tr><th>书名</th><th>当前库存</th><th>阈值</th></tr>';
+                        
+                        data.books.forEach(book => {
+                            html += `<tr>`;
+                            html += `<td>${book.title}</td>`;
+                            html += `<td class="low-stock">${book.stock}</td>`;
+                            html += `<td>${data.threshold}</td>`;
+                            html += `</tr>`;
+                        });
+                        
+                        html += '</table>';
+                        lowStockList.innerHTML = html;
+                    }
+                })
+                .catch(error => {
+                    console.error('Failed to get low stock alert:', error);
+                    document.getElementById('low-stock-list').innerHTML = '<p>加载失败</p>';
+                });
+        });
+    </script>
+</body>
+</html>
