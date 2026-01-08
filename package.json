@@ -1,0 +1,13 @@
+{
+  "name": "book-inventory-system",
+  "version": "1.0.0",
+  "description": "书本出入库管理系统",
+  "main": "backend/app.js",
+  "scripts": {
+    "start": "node backend/app.js",
+    "dev": "nodemon backend/app.js"
+  },
+  "keywords": ["book", "inventory", "management"],
+  "author": "",
+  "license": "MIT"
+}
